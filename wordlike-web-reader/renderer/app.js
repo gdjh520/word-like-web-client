@@ -1,7 +1,12 @@
+import { appState, normalizeUrl } from './state/appState.js';
+import { extractArticleWithFallback } from './services/articleExtractor.js';
+import { loadRecentEntries, saveRecentEntry } from './services/recentService.js';
+
 const urlInput = document.getElementById('urlInput');
 const openBtn = document.getElementById('openBtn');
 const refreshBtn = document.getElementById('refreshBtn');
 const copyUrlBtn = document.getElementById('copyUrlBtn');
+const exportPdfBtn = document.getElementById('exportPdfBtn');
 const readerModeBtn = document.getElementById('readerModeBtn');
 const browserModeBtn = document.getElementById('browserModeBtn');
 const readerView = document.getElementById('readerView');
@@ -19,24 +24,14 @@ const paperPage = document.getElementById('paperPage');
 const minBtn = document.getElementById('minBtn');
 const maxBtn = document.getElementById('maxBtn');
 const closeBtn = document.getElementById('closeBtn');
-
-let currentUrl = urlInput.value;
-let currentMode = 'reader';
-let zoom = 1;
-
-function normalizeUrl(value) {
-  const raw = (value || '').trim();
-  if (!raw) return 'https://example.com';
-  if (/^https?:\/\//i.test(raw)) return raw;
-  return `https://${raw}`;
-}
+const recentList = document.getElementById('recentList');
 
 function setStatus(message) {
   statusText.textContent = message;
 }
 
 function setMode(mode) {
-  currentMode = mode;
+  appState.currentMode = mode;
   const readerActive = mode === 'reader';
 
   readerView.classList.toggle('hidden', !readerActive);
@@ -47,34 +42,62 @@ function setMode(mode) {
 }
 
 function setZoom(nextZoom) {
-  zoom = Math.max(0.75, Math.min(1.6, nextZoom));
-  paperPage.style.transform = `scale(${zoom})`;
-  zoomValue.textContent = `${Math.round(zoom * 100)}%`;
+  appState.zoom = Math.max(0.75, Math.min(1.8, nextZoom));
+  paperPage.style.transform = `scale(${appState.zoom})`;
+  webview.setZoomFactor(appState.zoom);
+  zoomValue.textContent = `${Math.round(appState.zoom * 100)}%`;
 }
 
 function renderArticle(article) {
+  appState.activeArticle = article;
   docName.textContent = article.title || '文字网页';
   articleTitle.textContent = article.title || '未命名网页';
-  articleSource.textContent = [article.siteName, article.url].filter(Boolean).join('  ·  ');
+  articleSource.textContent = [article.siteName, article.url, article.from === 'webview' ? '登录态提取' : '网络提取']
+    .filter(Boolean)
+    .join('  ·  ');
   articleExcerpt.textContent = article.excerpt || '已提取正文。';
   articleContent.innerHTML = article.content || '<p>未提取到正文内容。</p>';
 }
 
+function renderRecent(entries) {
+  recentList.innerHTML = '';
+  entries.slice(0, 8).forEach((item) => {
+    const btn = document.createElement('button');
+    btn.className = 'recent-item';
+    btn.textContent = item.title || item.url;
+    btn.title = item.url;
+    btn.addEventListener('click', () => {
+      urlInput.value = item.url;
+      openUrl({ forceReader: true }).catch((error) => setStatus(`打开失败：${error.message}`));
+    });
+    recentList.appendChild(btn);
+  });
+}
+
+async function refreshRecentList() {
+  const list = await loadRecentEntries();
+  renderRecent(list);
+}
+
 async function openUrl({ forceReader = false } = {}) {
   const url = normalizeUrl(urlInput.value);
-  currentUrl = url;
+  appState.currentUrl = url;
   urlInput.value = url;
+
+  // Always keep raw-page view warm for anti-crawl / login-protected pages.
   webview.src = url;
 
-  if (currentMode === 'browser' && !forceReader) {
+  if (appState.currentMode === 'browser' && !forceReader) {
     setStatus('正在载入网页原始内容…');
+    await saveRecentEntry({ title: url, url, mode: 'browser' });
+    refreshRecentList();
     return;
   }
 
   setMode('reader');
   setStatus('正在提取正文…');
 
-  const result = await window.desktopBridge.extractArticle(url);
+  const result = await extractArticleWithFallback(url, webview);
   if (!result.ok) {
     articleSource.textContent = url;
     articleTitle.textContent = '正文提取失败';
@@ -86,80 +109,94 @@ async function openUrl({ forceReader = false } = {}) {
   }
 
   renderArticle(result.data);
+  await saveRecentEntry({ title: result.data.title, url: result.data.url, mode: 'reader' });
+  refreshRecentList();
   setStatus('正文提取完成');
 }
 
-openBtn.addEventListener('click', () => {
-  openUrl({ forceReader: currentMode === 'reader' }).catch((error) => {
-    setStatus(`打开失败：${error.message}`);
-  });
-});
+async function exportCurrentPdf() {
+  setStatus('正在导出 PDF…');
+  const payload = {
+    mode: appState.currentMode,
+    title: appState.activeArticle?.title || docName.textContent,
+    excerpt: appState.activeArticle?.excerpt || articleExcerpt.textContent,
+    content: appState.activeArticle?.content || articleContent.innerHTML,
+    url: appState.currentUrl
+  };
+
+  const result = await window.desktopBridge.exportPdf(payload);
+  if (result.ok) {
+    setStatus(`已导出：${result.filePath}`);
+  } else if (result.canceled) {
+    setStatus('已取消导出');
+  } else {
+    setStatus(`导出失败：${result.error || '未知错误'}`);
+  }
+}
+
+openBtn.addEventListener('click', () => openUrl({ forceReader: appState.currentMode === 'reader' }).catch((error) => setStatus(`打开失败：${error.message}`)));
 
 urlInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') {
-    openUrl({ forceReader: currentMode === 'reader' }).catch((error) => {
-      setStatus(`打开失败：${error.message}`);
-    });
+    openUrl({ forceReader: appState.currentMode === 'reader' }).catch((error) => setStatus(`打开失败：${error.message}`));
   }
 });
 
 refreshBtn.addEventListener('click', () => {
-  if (currentMode === 'browser') {
+  if (appState.currentMode === 'browser') {
     webview.reload();
     setStatus('已刷新网页');
   } else {
-    openUrl({ forceReader: true }).catch((error) => {
-      setStatus(`刷新失败：${error.message}`);
-    });
+    openUrl({ forceReader: true }).catch((error) => setStatus(`刷新失败：${error.message}`));
   }
 });
 
 copyUrlBtn.addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText(currentUrl);
+    await navigator.clipboard.writeText(appState.currentUrl);
     setStatus('链接已复制');
   } catch {
     setStatus('复制失败');
   }
 });
 
+exportPdfBtn.addEventListener('click', () => {
+  exportCurrentPdf().catch((error) => setStatus(`导出失败：${error.message}`));
+});
+
 readerModeBtn.addEventListener('click', () => {
   setMode('reader');
-  openUrl({ forceReader: true }).catch((error) => {
-    setStatus(`打开失败：${error.message}`);
-  });
+  openUrl({ forceReader: true }).catch((error) => setStatus(`打开失败：${error.message}`));
 });
 
 browserModeBtn.addEventListener('click', () => {
   setMode('browser');
-  webview.src = currentUrl;
+  webview.src = appState.currentUrl;
   setStatus('正在载入网页原始内容…');
 });
 
 Array.from(document.querySelectorAll('[data-zoom]')).forEach((button) => {
   button.addEventListener('click', () => {
     const type = button.getAttribute('data-zoom');
-    setZoom(zoom + (type === 'in' ? 0.1 : -0.1));
+    setZoom(appState.zoom + (type === 'in' ? 0.1 : -0.1));
   });
 });
 
 webview.addEventListener('did-start-loading', () => {
-  if (currentMode === 'browser') setStatus('网页加载中…');
+  if (appState.currentMode === 'browser') setStatus('网页加载中…');
 });
 
 webview.addEventListener('did-stop-loading', () => {
-  if (currentMode === 'browser') {
-    const loadedUrl = webview.getURL();
-    if (loadedUrl) {
-      currentUrl = loadedUrl;
-      urlInput.value = loadedUrl;
-    }
-    setStatus('网页加载完成');
+  const loadedUrl = webview.getURL();
+  if (loadedUrl) {
+    appState.currentUrl = loadedUrl;
+    urlInput.value = loadedUrl;
   }
+  if (appState.currentMode === 'browser') setStatus('网页加载完成');
 });
 
 webview.addEventListener('did-navigate', (event) => {
-  currentUrl = event.url;
+  appState.currentUrl = event.url;
   urlInput.value = event.url;
 });
 
@@ -169,3 +206,4 @@ closeBtn.addEventListener('click', () => window.desktopBridge.close());
 
 setZoom(1);
 setMode('reader');
+refreshRecentList();
