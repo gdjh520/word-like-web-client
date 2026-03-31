@@ -163,7 +163,7 @@ button.primary:hover {
 
 .ribbon {
   display: grid;
-  grid-template-columns: minmax(420px, 1.7fr) auto auto auto;
+  grid-template-columns: minmax(380px, 1.5fr) auto auto auto;
   gap: 12px;
   align-items: stretch;
   padding: 10px 14px;
@@ -192,7 +192,7 @@ label {
 
 .address-group input {
   flex: 1;
-  min-width: 220px;
+  min-width: 200px;
   border: 1px solid var(--line-strong);
   background: #fff;
   border-radius: 8px;
@@ -220,6 +220,37 @@ label {
 .browser-surface {
   width: 100%;
   height: 100%;
+}
+
+.reader-surface {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+}
+
+.recent-panel {
+  border-right: 1px solid #c7c0ba;
+  background: #d1cbc5;
+  padding: 16px 10px;
+}
+
+.recent-panel h3 {
+  margin: 0 8px 10px;
+  font-size: 13px;
+  color: #4c4844;
+}
+
+.recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recent-item {
+  text-align: left;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .page-stage {
@@ -282,18 +313,8 @@ label {
 .article-content img,
 .article-content video,
 .article-content iframe,
-.article-content form,
-.article-content aside,
-.article-content nav,
-.article-content button {
-  max-width: 100%;
-}
-
-.article-content img,
-.article-content video,
-.article-content iframe,
 .article-content svg,
-.article-content figure:has(img) {
+.article-content figure {
   display: none !important;
 }
 
@@ -327,9 +348,17 @@ label {
   border-top: 1px solid var(--line-soft);
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1280px) {
   .ribbon {
     grid-template-columns: 1fr;
+  }
+
+  .reader-surface {
+    grid-template-columns: 1fr;
+  }
+
+  .recent-panel {
+    display: none;
   }
 
   .paper-page {

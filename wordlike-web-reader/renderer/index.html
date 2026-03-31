@@ -51,11 +51,16 @@
           <span class="group-title">快捷</span>
           <button id="refreshBtn">刷新</button>
           <button id="copyUrlBtn">复制链接</button>
+          <button id="exportPdfBtn">导出 PDF</button>
         </div>
       </section>
 
       <main class="workspace">
         <section id="readerView" class="reader-surface">
+          <aside class="recent-panel">
+            <h3>最近打开</h3>
+            <div id="recentList" class="recent-list"></div>
+          </aside>
           <div class="page-stage">
             <article class="paper-page" id="paperPage">
               <div class="paper-inner">
@@ -68,7 +73,7 @@
                 </div>
                 <div class="article-content" id="articleContent">
                   <p>默认进入“文字阅读”模式。你可以在上方输入一个新闻、博客、说明文档或知识库链接，然后点击“打开”。</p>
-                  <p>如果某些网页提取失败，可以切换到“网页原始”模式直接查看。</p>
+                  <p>如果某些网页提取失败，可以切换到“网页原始”模式直接查看。对登录态或反爬较强的网站，将自动尝试从网页模式 DOM 兜底提取。</p>
                 </div>
               </div>
             </article>
@@ -79,7 +84,6 @@
           <webview
             id="webview"
             src="https://example.com"
-            allowpopups
             partition="persist:reader"
             useragent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
           ></webview>
@@ -92,6 +96,6 @@
       </footer>
     </div>
 
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>
