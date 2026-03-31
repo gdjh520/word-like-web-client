@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>文字网页阅读器</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="titlebar">
+        <div class="titlebar-drag-region"></div>
+        <div class="brand">W</div>
+        <div class="title-meta">
+          <div class="doc-name" id="docName">文字网页</div>
+          <div class="doc-subtitle">极简阅读客户端</div>
+        </div>
+        <div class="window-controls no-drag">
+          <button id="minBtn" aria-label="最小化">—</button>
+          <button id="maxBtn" aria-label="最大化">□</button>
+          <button id="closeBtn" class="danger" aria-label="关闭">✕</button>
+        </div>
+      </header>
+
+      <nav class="tabs-row no-drag">
+        <button class="tab is-active">开始</button>
+        <button class="tab">插入</button>
+        <button class="tab">视图</button>
+        <button class="tab">审阅</button>
+      </nav>
+
+      <section class="ribbon no-drag">
+        <div class="group address-group">
+          <label for="urlInput">网址</label>
+          <input id="urlInput" type="text" value="https://example.com" placeholder="输入文字网页链接" />
+          <button id="openBtn" class="primary">打开</button>
+        </div>
+        <div class="group mode-group">
+          <span class="group-title">模式</span>
+          <button id="readerModeBtn" class="is-selected">文字阅读</button>
+          <button id="browserModeBtn">网页原始</button>
+        </div>
+        <div class="group zoom-group">
+          <span class="group-title">缩放</span>
+          <button data-zoom="out">－</button>
+          <span id="zoomValue">100%</span>
+          <button data-zoom="in">＋</button>
+        </div>
+        <div class="group quick-group">
+          <span class="group-title">快捷</span>
+          <button id="refreshBtn">刷新</button>
+          <button id="copyUrlBtn">复制链接</button>
+        </div>
+      </section>
+
+      <main class="workspace">
+        <section id="readerView" class="reader-surface">
+          <div class="page-stage">
+            <article class="paper-page" id="paperPage">
+              <div class="paper-inner">
+                <div class="article-meta">
+                  <div class="article-source" id="articleSource">准备就绪</div>
+                  <h1 id="articleTitle">欢迎使用文字网页阅读器</h1>
+                  <p class="article-excerpt" id="articleExcerpt">
+                    这个客户端会把文字型网页提取为干净正文，并用接近 Word 文档的方式显示。
+                  </p>
+                </div>
+                <div class="article-content" id="articleContent">
+                  <p>默认进入“文字阅读”模式。你可以在上方输入一个新闻、博客、说明文档或知识库链接，然后点击“打开”。</p>
+                  <p>如果某些网页提取失败，可以切换到“网页原始”模式直接查看。</p>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="browserView" class="browser-surface hidden">
+          <webview
+            id="webview"
+            src="https://example.com"
+            allowpopups
+            partition="persist:reader"
+            useragent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          ></webview>
+        </section>
+      </main>
+
+      <footer class="statusbar no-drag">
+        <span id="statusText">就绪</span>
+        <span id="modeText">模式：文字阅读</span>
+      </footer>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
